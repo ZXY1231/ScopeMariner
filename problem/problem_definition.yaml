@@ -1,0 +1,116 @@
+# ============================================================================
+# Problem Definition — <Project Name>
+# ============================================================================
+# Fill this file to configure the autonomous ML pipeline.
+# Run /setup-problem to populate it from a research description.
+# ============================================================================
+
+project:
+  name: ""
+  description: ""
+  branch: "main"
+
+problem_type: ""
+
+# ---------- Data ----------
+data:
+  input_description: ""
+  input_shape: []
+  format: ""
+  train_path_env: "TRAIN_H5_PATH"
+  val_path_env: "VAL_H5_PATH"
+
+# ---------- Data Generation ----------
+data_generation: {}
+
+# ---------- Model ----------
+model:
+  file: "problem/model.py"
+  smoke_test_command: "python problem/model.py --num_epochs 1 --batch_size 4"
+  architecture_notes: ""
+  loss_components: []
+
+# ---------- Critical Files ----------
+critical_files:
+  - { file: "problem/model.py",            purpose: "Model + training",              when: "Most experiments" }
+  - { file: "experiments-plan.json",        purpose: "Experiment tracking",           when: "Update passes and status" }
+  - { file: "progress.txt",                purpose: "Session logs",                   when: "Every session" }
+  - { file: "results/EXP-XXX_JOBID.json",  purpose: "Collected training results",    when: "Read -> analyze -> decide" }
+
+# ---------- Milestones ----------
+milestones: []
+
+# ---------- Experiments ----------
+experiments: []
+
+# ---------- Log Format ----------
+log_format:
+  epoch_pattern: 'Epoch\s+(\d+)(?:\s+\[[^\]]+\])?\s*:\s*$'
+  best_model_pattern: 'Saved best model:\s*(\S+),\s*val_loss:\s*([\d.]+)'
+  metrics:
+    - name: "train_loss"
+      pattern: 'Train Loss:\s*{{N}}\s*\(MSE:\s*{{N}}\)'
+      fields: ["train_loss", "train_mse"]
+    - name: "val_loss"
+      pattern: 'Val Loss:\s*{{N}}\s*\(MSE:\s*{{N}}\)'
+      fields: ["val_loss", "val_mse"]
+    - name: "task_metrics"
+      pattern: '\[TASK\]\s*Precision:\s*{{N}},\s*Recall:\s*{{N}},\s*F1:\s*{{N}},\s*RMSE:\s*{{N}}'
+      fields: ["precision", "recall", "f1", "matched_rmse"]
+    - name: "lr_grad"
+      pattern: 'LR:\s*{{N}},\s*GradNorm:\s*{{N}}'
+      fields: ["lr", "grad_norm"]
+
+# ---------- Hyperparameter Bounds ----------
+hyperparameter_bounds:
+  learning_rate: { min: 1.0e-6, max: 1.0e-3, step: "10x" }
+  batch_size:    { min: 4,      max: 64,      step: "2x" }
+  dropout:       { min: 0.0,    max: 0.5,     step: 0.05 }
+  grad_clip_norm: { min: 0.5,   max: 5.0,     step: 0.5 }
+  num_epochs:    { min: 10,     max: 80,      step: 10 }
+  weight_decay:  { min: 0,      max: 0.1,     step: "10x" }
+
+# ---------- SLURM Configuration ----------
+slurm:
+  partition: ""
+  gpu_type: ""
+  gpu_count: 1
+  time_limit: "0-12:00:00"
+  mem: "32G"
+  cores: 8
+  output_base: "logs"
+
+# ---------- CLI Map ----------
+cli_map:
+  batch_size: "--batch_size"
+  num_epochs: "--num_epochs"
+  learning_rate: "--learning_rate"
+
+# ---------- Benchmark (optional) ----------
+# Populated by /setup-problem when validating against published work.
+# Leave as {} if not validating against a published paper.
+# The /design-model skill reads this to generate the reproduce chain.
+benchmark: {}
+#   paper_title: ""
+#   paper_authors: ""
+#   paper_url: ""                    # DOI or URL
+#   paper_year: null
+#   baseline_method: ""              # e.g., "3D U-Net with Dice+BCE loss"
+#   baseline_metrics: {}             # metric_name: value, e.g., dice: 0.847
+#   reproduction_tolerance:
+#     mode: "relative"               # "relative" (5%) or "absolute" (0.02)
+#     value: 0.05
+#   data_splits:
+#     description: ""
+#     train_fraction: null
+#     val_fraction: null
+#     test_fraction: null
+#   num_seeds: 5
+#   significance_threshold: 0.05
+#   architecture_override: false     # Set true to skip Phase 0.6 architecture check
+
+# ---------- Domain Notes ----------
+domain_notes: ""
+
+# ---------- Known Issues ----------
+known_issues: []

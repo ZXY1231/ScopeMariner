@@ -1,0 +1,12 @@
+# Core (imported by the framework, scripts, model templates and tests).
+# Install PyTorch for your own CUDA version first: https://pytorch.org
+torch
+numpy
+h5py
+pyyaml
+pytest
+
+# Optional, only needed for specific features:
+# torchvision, pillow   image-folder dataset in framework/templates/classification.py
+# scipy                 statistical tests in .claude/skills/design-model/scripts/validate_claim.py
+# hoomd, gsd, oxpy      external simulation engines used by /generate-data

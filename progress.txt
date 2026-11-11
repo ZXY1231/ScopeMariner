@@ -1,0 +1,14 @@
+# Progress Log
+# This file tracks all session activity, experiment outcomes, and autonomous decisions.
+
+## Codebase Patterns
+- Single-file model architecture (problem/model.py)
+- Experiments tracked in experiments-plan.json
+- SLURM results collected to results/EXP-XXX_JOBID.json
+- All autonomous decisions prefixed with [AUTONOMY: ...]
+- Quality gates: py_compile, smoke test (1 epoch), pytest
+
+---
+
+## Session Log
+
