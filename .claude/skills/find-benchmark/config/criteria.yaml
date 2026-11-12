@@ -1,0 +1,153 @@
+# Find-Benchmark — Criteria Configuration
+#
+# Structure: 5 hard gates (must-pass) + 4 soft rankers (weighted score) + 1 displayed variable
+#
+# The skill reads this file as the authoritative definition of "what counts as a good
+# benchmark to reproduce". Update weights/thresholds here, not in SKILL.md prose.
+
+version: 1
+generated: 2026-05-13
+
+# ----- Hard Gates -----------------------------------------------------------
+# Any FAIL rejects the candidate. The gate names below are also the canonical
+# IDs used in shortlist output (e.g., "FAIL: gt_format").
+
+hard_gates:
+  - id: data_downloadable
+    name: "Data downloadable, no registration friction"
+    check: >
+      The official dataset URL returns 200 (or its mirror does) and requires no
+      registration / auth / contact-author step. A free one-click signup on a
+      well-known platform (Kaggle, HuggingFace, Grand Challenge) is acceptable
+      only when a direct mirror exists; otherwise treat the signup as friction.
+    why: "Registration walls and contact-author paths kill autonomous reproduction."
+
+  - id: dl_baseline
+    name: "Paper trains a DL model + reports a named metric"
+    check: >
+      The candidate paper itself trains a deep learning model and reports a
+      named metric (Dice, IoU, AP, AUC, PSNR, SSIM, F1, etc.) on the dataset.
+      Dataset-only releases, benchmark survey papers, and leaderboard-only
+      candidates without a single reproducible method fail this gate.
+    why: "Without a published DL baseline + a named number, there is nothing to reproduce."
+
+  - id: metric_level
+    name: "Metric level unambiguous (pixel | object | image)"
+    check: >
+      The paper clearly specifies whether the reported metric is computed at
+      pixel, object, or image level. "Dice" without a level qualifier fails;
+      "object-level AP at IoU>=0.5" passes. The evaluation protocol must be
+      unambiguous enough that a reproduction can be checked against the headline number.
+    why: "Pixel-vs-object metric confusion is a common reproduction failure mode."
+
+  - id: gt_format
+    name: "GT format compatible with paper's training method"
+    check: >
+      The ground-truth files in the official download match what the paper's
+      training method requires. If the paper trained on instance masks, the
+      official GT must include instance IDs (not just semantic class labels).
+      Verify by sampling at least one GT file mentally against the paper's stated input.
+    why: "A download that ships only semantic masks cannot reproduce a method trained on instance masks."
+
+  - id: split_defined
+    name: "Fixed train/val/test split defined"
+    check: >
+      A fixed split is provided by the paper or by the challenge organizers.
+      "Researcher chooses their own split" fails this gate -- the resulting
+      number cannot be compared to a published baseline.
+    why: "Without a fixed split, headline-number comparisons are not meaningful."
+
+# ----- Soft Rankers ---------------------------------------------------------
+# Weighted score among hard-gate survivors. Each ranker contributes
+# score_i (in [0,1]) * weight_i to rank_score. Weights sum to 1.0.
+
+soft_rankers:
+  - id: eval_code_published
+    name: "Paper's eval code published"
+    weight: 0.30
+    check: >
+      Authors released eval scripts, notebooks, or a reference implementation
+      that computes the headline metric exactly as reported.
+    scoring:
+      "1.0": "Eval code in paper's official GitHub / Zenodo / supplementary repo."
+      "0.5": "Formula in paper, no code, but well-known standard (e.g., COCO AP)."
+      "0.0": "Custom metric with no released code and no formula."
+
+  - id: from_scratch_reproducible
+    name: "From-scratch reproducible (no proprietary pretrained weights)"
+    weight: 0.25
+    check: >
+      Headline result does not depend on proprietary pretrained weights,
+      undisclosed pretraining datasets, or licensed foundation models.
+    scoring:
+      "1.0": "Paper trains from scratch on public data."
+      "0.5": "Uses common public pretrained weights (ImageNet) -- reproducible but extra step."
+      "0.0": "Depends on proprietary or undisclosed pretraining."
+
+  - id: fits_pipeline_template
+    name: "Fits an existing pipeline template as-is"
+    weight: 0.25
+    check: >
+      The task maps cleanly onto one of the repo's templates: segmentation,
+      detection, classification, regression, tracking. No custom loss / sampler /
+      dataloader required.
+    scoring:
+      "1.0": "Clean fit; standard architecture for that template."
+      "0.5": "Fits a template but needs a small adapter (3D variant, custom label encoding)."
+      "0.0": "Requires a wholly custom pipeline; no template applies."
+
+  - id: modality_task_novelty
+    name: "Modality x task novelty vs prior case studies"
+    weight: 0.20
+    check: >
+      Adds a new (modality, task) cell to the campaign matrix vs already-
+      completed case studies. Encodes modality/task diversity.
+    scoring:
+      "1.0": "Both modality and task are new vs completed studies."
+      "0.5": "One axis new (e.g., new task in already-covered modality)."
+      "0.0": "Redundant vs already-completed case studies."
+    context_required:
+      - "completed_case_studies: list of (modality, task) tuples already done"
+
+# ----- Displayed Variables --------------------------------------------------
+# Attached to each candidate row in the shortlist. NOT used for filtering or ranking.
+
+displayed_variables:
+  - id: compute_estimate_a100
+    name: "Estimated A100 wall-time"
+    unit: "hours"
+    method: >
+      Agent estimates single-A100 wall-time from paper-reported hardware +
+      dataset size + architecture parameters. See references/compute_estimator.md
+      for the procedure and translation factors. Expected accuracy +-30-50%.
+    confidence_tags: [HIGH, MEDIUM, LOW]
+    use: "Display only -- never used in filtering or ranking."
+
+# ----- Ranking & Output Settings -------------------------------------------
+
+ranking:
+  rank_score_formula: "sum(soft_ranker[i].score * soft_ranker[i].weight)"
+  rank_score_range: "[0.0, 1.0]"
+  tie_handling: >
+    Candidates with identical rank_score are presented as a tied cluster;
+    the user may break ties by inspecting the displayed compute estimate or
+    by modality_task_novelty rationale.
+
+output:
+  shortlist_size: 5
+  shortlist_max_size: 10
+  always_include:
+    - "summary table (rank, name, problem_type, rank_score, est_a100_hours, modality_task)"
+    - "per-candidate detail card with gate verdicts + soft ranker breakdown"
+    - "rejected list with failed gate names and one-line reasons"
+
+# ----- Completed Case Studies Context --------------------------------------
+# Used by modality_task_novelty soft ranker. List the (modality, task) pairs you
+# have already completed and update the list as you go. It ships empty: every
+# candidate then scores 1.0 on that ranker. Example entry:
+#
+#   - modality: "fluorescence"
+#     task: "segmentation"
+#     note: "<dataset or study name>"
+
+completed_case_studies: []
